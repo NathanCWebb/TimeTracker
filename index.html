@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  <meta name="apple-mobile-web-app-title" content="Time" />
+  <meta name="theme-color" content="#0F0F0F" />
+  <title>Time</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #0F0F0F;
+      color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif;
+      min-height: 100vh;
+      min-height: 100dvh;
+      overscroll-behavior: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    #app {
+      max-width: 430px;
+      margin: 0 auto;
+      min-height: 100vh;
+      min-height: 100dvh;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 52px 24px 16px;
+      padding-top: max(52px, calc(env(safe-area-inset-top) + 16px));
+    }
+    .header h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.5px; }
+
+    .seg {
+      display: flex;
+      gap: 4px;
+      background: #1A1A1A;
+      border-radius: 10px;
+      padding: 3px;
+    }
+    .seg button {
+      background: transparent;
+      border: none;
+      border-radius: 8px;
+      padding: 6px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      color: #666;
+      cursor: pointer;
+      transition: all 0.15s;
+      font-family: inherit;
+    }
+    .seg button.active { background: #2A2A2A; color: #fff; }
+
+    /* Views */
+    .view { display: none; padding: 0 24px 24px; }
+    .view.active { display: block; }
+    #log-view { padding-bottom: 80px; }
+
+    /* Timer card */
+    .timer-card {
+      background: #141414;
+      border: 1.5px solid #222;
+      border-radius: 20px;
+      padding: 28px 24px 24px;
+      margin-bottom: 20px;
+      transition: border-color 0.2s;
+      user-select: none;
+    }
+    .timer-card.running { background: #1A1A1A; border-color: #F5A623; cursor: pointer; }
+
+    .timer-display {
+      font-size: 56px;
+      font-weight: 800;
+      letter-spacing: -3px;
+      line-height: 1;
+      color: #333;
+      font-variant-numeric: tabular-nums;
+      transition: font-size 0.2s, color 0.2s;
+      margin-bottom: 8px;
+    }
+    .timer-display.running { font-size: 72px; color: #F5A623; }
+
+    .timer-meta { font-size: 13px; color: #444; }
+    .timer-meta.running { display: flex; align-items: center; justify-content: space-between; }
+    .timer-project { font-size: 15px; font-weight: 600; color: #fff; }
+    .timer-sub { font-size: 12px; color: #666; margin-top: 2px; }
+
+    .pulse-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: #F5A623;
+      box-shadow: 0 0 0 4px rgba(245,166,35,0.2);
+      animation: pulse 2s infinite;
+      flex-shrink: 0;
+    }
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 0 4px rgba(245,166,35,0.2); }
+      50%       { box-shadow: 0 0 0 8px rgba(245,166,35,0.05); }
+    }
+
+    /* Project list */
+    .section-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: #555;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+    .projects { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+    .project-btn {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: transparent;
+      border: 1.5px solid #1E1E1E;
+      border-radius: 12px;
+      padding: 12px 16px;
+      color: #666;
+      font-size: 15px;
+      font-weight: 400;
+      cursor: pointer;
+      transition: all 0.15s;
+      font-family: inherit;
+      text-align: left;
+    }
+    .project-btn.selected { background: #1E1E1E; color: #fff; font-weight: 600; }
+    .project-btn.disabled { opacity: 0.35; cursor: not-allowed; }
+    .project-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+    /* Action buttons */
+    .btn-start {
+      width: 100%;
+      background: #F5A623;
+      color: #000;
+      border: none;
+      border-radius: 16px;
+      padding: 18px;
+      font-size: 17px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 8px;
+      font-family: inherit;
+      letter-spacing: -0.2px;
+    }
+    .btn-stop {
+      width: 100%;
+      background: #1A1A1A;
+      color: #F5A623;
+      border: 1.5px solid #F5A623;
+      border-radius: 16px;
+      padding: 18px;
+      font-size: 17px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 8px;
+      font-family: inherit;
+    }
+
+    /* Log */
+    .day-group { margin-bottom: 28px; }
+    .day-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 10px;
+    }
+    .day-label { font-size: 12px; font-weight: 600; color: #555; letter-spacing: 0.06em; text-transform: uppercase; }
+    .day-total { font-size: 12px; color: #555; }
+
+    .entry-list { display: flex; flex-direction: column; gap: 8px; }
+    .entry {
+      background: #141414;
+      border: 1px solid #1E1E1E;
+      border-radius: 14px;
+      padding: 14px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    .entry-left { flex: 1; }
+    .entry-name-row { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+    .entry-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+    .entry-name { font-size: 14px; font-weight: 600; }
+    .entry-time { font-size: 12px; color: #555; }
+    .entry-note { font-size: 12px; color: #888; margin-top: 6px; font-style: italic; }
+    .entry-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; flex-shrink: 0; }
+    .entry-duration { font-size: 18px; font-weight: 700; color: #F5A623; font-variant-numeric: tabular-nums; }
+    .entry-actions { display: flex; gap: 8px; }
+    .entry-actions button {
+      background: none; border: none; color: #555; font-size: 11px; cursor: pointer; font-family: inherit; padding: 0;
+    }
+    .entry-actions .del-btn { color: #3A3A3A; }
+
+    .empty { text-align: center; color: #444; padding-top: 60px; font-size: 15px; line-height: 1.6; }
+    .empty span { font-size: 13px; color: #333; }
+
+    /* Note modal */
+    .modal-overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.7);
+      display: flex; align-items: flex-end;
+      z-index: 100;
+      opacity: 0; pointer-events: none;
+      transition: opacity 0.2s;
+    }
+    .modal-overlay.open { opacity: 1; pointer-events: all; }
+    .modal-sheet {
+      background: #1A1A1A;
+      border-radius: 20px 20px 0 0;
+      padding: 24px 24px 40px;
+      padding-bottom: max(40px, calc(env(safe-area-inset-bottom) + 24px));
+      width: 100%;
+      max-width: 430px;
+      transform: translateY(100%);
+      transition: transform 0.25s ease;
+    }
+    .modal-overlay.open .modal-sheet { transform: translateY(0); }
+    .modal-title { font-size: 16px; font-weight: 700; margin-bottom: 16px; }
+    .modal-sheet textarea {
+      width: 100%;
+      background: #111;
+      border: 1px solid #2A2A2A;
+      border-radius: 12px;
+      color: #fff;
+      font-size: 15px;
+      padding: 14px;
+      resize: none;
+      height: 100px;
+      outline: none;
+      font-family: inherit;
+    }
+    .modal-actions { display: flex; gap: 10px; margin-top: 14px; }
+    .modal-cancel {
+      flex: 1; background: #2A2A2A; border: none; border-radius: 12px;
+      color: #888; font-size: 15px; font-weight: 600; padding: 14px; cursor: pointer; font-family: inherit;
+    }
+    .modal-save {
+      flex: 2; background: #F5A623; border: none; border-radius: 12px;
+      color: #000; font-size: 15px; font-weight: 700; padding: 14px; cursor: pointer; font-family: inherit;
+    }
+  </style>
+</head>
+<body>
+<div id="app">
+  <!-- Header -->
+  <div class="header">
+    <h1>Time</h1>
+    <div class="seg">
+      <button id="tab-track" class="active" onclick="switchView('track')">Track</button>
+      <button id="tab-log" onclick="switchView('log')">Log</button>
+    </div>
+  </div>
+
+  <!-- Track view -->
+  <div id="track-view" class="view active">
+    <div id="timer-card" class="timer-card">
+      <div id="timer-display" class="timer-display">0:00</div>
+      <div id="timer-meta" class="timer-meta">No active timer</div>
+    </div>
+
+    <div class="section-label">Project</div>
+    <div class="projects" id="project-list"></div>
+
+    <button id="btn-start" class="btn-start" onclick="startTimer()">Start Timer</button>
+    <button id="btn-stop" class="btn-stop" style="display:none" onclick="stopTimer()">Stop</button>
+  </div>
+
+  <!-- Log view -->
+  <div id="log-view" class="view">
+    <div id="log-content"></div>
+  </div>
+</div>
+
+<!-- Note modal -->
+<div id="modal" class="modal-overlay" onclick="closeModal()">
+  <div class="modal-sheet" onclick="event.stopPropagation()">
+    <div class="modal-title">Add note</div>
+    <textarea id="note-input" placeholder="What did you work on?"></textarea>
+    <div class="modal-actions">
+      <button class="modal-cancel" onclick="closeModal()">Cancel</button>
+      <button class="modal-save" onclick="saveNote()">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const PROJECTS = ["Webb Consulting", "Lori / Still Point", "Personal", "Other"];
+  const COLORS = {
+    "Webb Consulting": "#F5A623",
+    "Lori / Still Point": "#7EE8A2",
+    "Personal": "#79B8FF",
+    "Other": "#C792EA",
+  };
+
+  let state = {
+    active: null,       // { project, startedAt }
+    selectedProject: PROJECTS[0],
+    entries: [],
+    noteTargetId: null,
+    tickInterval: null,
+  };
+
+  // Persistence
+  function loadEntries() {
+    try { state.entries = JSON.parse(localStorage.getItem("tt_entries") || "[]"); }
+    catch { state.entries = []; }
+  }
+  function saveEntries() {
+    localStorage.setItem("tt_entries", JSON.stringify(state.entries));
+  }
+  function saveActive() {
+    if (state.active) localStorage.setItem("tt_active", JSON.stringify(state.active));
+    else localStorage.removeItem("tt_active");
+  }
+  function loadActive() {
+    try { return JSON.parse(localStorage.getItem("tt_active") || "null"); }
+    catch { return null; }
+  }
+
+  // Formatting
+  function fmtTime(ms) {
+    const s = Math.floor(ms / 1000);
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const sec = s % 60;
+    if (h > 0) return `${h}:${String(m).padStart(2,"0")}:${String(sec).padStart(2,"0")}`;
+    return `${m}:${String(sec).padStart(2,"0")}`;
+  }
+  function fmtDate(ts) {
+    return new Date(ts).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  }
+  function fmtTOD(ts) {
+    return new Date(ts).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  }
+
+  // Project list
+  function renderProjects() {
+    const list = document.getElementById("project-list");
+    list.innerHTML = "";
+    PROJECTS.forEach(p => {
+      const btn = document.createElement("button");
+      btn.className = "project-btn" +
+        (state.selectedProject === p ? " selected" : "") +
+        (state.active && state.selectedProject !== p ? " disabled" : "");
+      btn.innerHTML = `<span class="project-dot" style="background:${COLORS[p]||'#888'}"></span>${p}`;
+      if (!state.active) {
+        btn.style.borderColor = state.selectedProject === p ? (COLORS[p] || "#888") + "44" : "#1E1E1E";
+        btn.onclick = () => { state.selectedProject = p; renderProjects(); };
+      }
+      list.appendChild(btn);
+    });
+  }
+
+  // Timer tick
+  function tick() {
+    if (!state.active) return;
+    const elapsed = Date.now() - state.active.startedAt;
+    document.getElementById("timer-display").textContent = fmtTime(elapsed);
+  }
+
+  function startTimer() {
+    state.active = { project: state.selectedProject, startedAt: Date.now() };
+    saveActive();
+    const card = document.getElementById("timer-card");
+    const display = document.getElementById("timer-display");
+    const meta = document.getElementById("timer-meta");
+
+    card.classList.add("running");
+    card.onclick = stopTimer;
+    display.classList.add("running");
+
+    meta.className = "timer-meta running";
+    meta.innerHTML = `
+      <div>
+        <div class="timer-project">${state.active.project}</div>
+        <div class="timer-sub">Started ${fmtTOD(state.active.startedAt)} · tap to stop</div>
+      </div>
+      <div class="pulse-dot"></div>
+    `;
+
+    document.getElementById("btn-start").style.display = "none";
+    document.getElementById("btn-stop").style.display = "block";
+
+    renderProjects();
+    state.tickInterval = setInterval(tick, 1000);
+  }
+
+  function stopTimer() {
+    if (!state.active) return;
+    clearInterval(state.tickInterval);
+
+    const duration = Date.now() - state.active.startedAt;
+    const entry = {
+      id: Date.now(),
+      project: state.active.project,
+      startedAt: state.active.startedAt,
+      endedAt: Date.now(),
+      duration,
+      note: "",
+    };
+    state.entries.unshift(entry);
+    saveEntries();
+    state.active = null;
+    saveActive();
+
+    // Reset UI
+    const card = document.getElementById("timer-card");
+    const display = document.getElementById("timer-display");
+    const meta = document.getElementById("timer-meta");
+
+    card.classList.remove("running");
+    card.onclick = null;
+    display.classList.remove("running");
+    display.textContent = "0:00";
+    meta.className = "timer-meta";
+    meta.textContent = "No active timer";
+
+    document.getElementById("btn-start").style.display = "block";
+    document.getElementById("btn-stop").style.display = "none";
+
+    renderProjects();
+    renderLog();
+  }
+
+  // Log
+  function renderLog() {
+    const container = document.getElementById("log-content");
+    if (state.entries.length === 0) {
+      container.innerHTML = `<div class="empty">No sessions yet.<br><span>Track time to see your log here.</span></div>`;
+      return;
+    }
+
+    // Group by date
+    const groups = {};
+    state.entries.forEach(e => {
+      const key = new Date(e.startedAt).toDateString();
+      if (!groups[key]) groups[key] = [];
+      groups[key].push(e);
+    });
+
+    container.innerHTML = Object.keys(groups).map(dateKey => {
+      const entries = groups[dateKey];
+      const total = entries.reduce((s, e) => s + e.duration, 0);
+      return `
+        <div class="day-group">
+          <div class="day-header">
+            <span class="day-label">${fmtDate(entries[0].startedAt)}</span>
+            <span class="day-total">${fmtTime(total)} total</span>
+          </div>
+          <div class="entry-list">
+            ${entries.map(e => `
+              <div class="entry">
+                <div class="entry-left">
+                  <div class="entry-name-row">
+                    <div class="entry-dot" style="background:${COLORS[e.project]||'#888'}"></div>
+                    <span class="entry-name">${e.project}</span>
+                  </div>
+                  <div class="entry-time">${fmtTOD(e.startedAt)} – ${fmtTOD(e.endedAt)}</div>
+                  ${e.note ? `<div class="entry-note">${e.note}</div>` : ""}
+                </div>
+                <div class="entry-right">
+                  <span class="entry-duration">${fmtTime(e.duration)}</span>
+                  <div class="entry-actions">
+                    <button onclick="openModal(${e.id})">${e.note ? "edit note" : "+ note"}</button>
+                    <button class="del-btn" onclick="deleteEntry(${e.id})">delete</button>
+                  </div>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  function deleteEntry(id) {
+    state.entries = state.entries.filter(e => e.id !== id);
+    saveEntries();
+    renderLog();
+  }
+
+  // Note modal
+  function openModal(id) {
+    state.noteTargetId = id;
+    const entry = state.entries.find(e => e.id === id);
+    document.getElementById("note-input").value = entry?.note || "";
+    document.getElementById("modal").classList.add("open");
+    setTimeout(() => document.getElementById("note-input").focus(), 300);
+  }
+  function closeModal() {
+    document.getElementById("modal").classList.remove("open");
+    state.noteTargetId = null;
+  }
+  function saveNote() {
+    const text = document.getElementById("note-input").value.trim();
+    state.entries = state.entries.map(e =>
+      e.id === state.noteTargetId ? { ...e, note: text } : e
+    );
+    saveEntries();
+    renderLog();
+    closeModal();
+  }
+
+  // View switching
+  function switchView(v) {
+    document.querySelectorAll(".view").forEach(el => el.classList.remove("active"));
+    document.querySelectorAll(".seg button").forEach(el => el.classList.remove("active"));
+    document.getElementById(v + "-view").classList.add("active");
+    document.getElementById("tab-" + v).classList.add("active");
+    if (v === "log") renderLog();
+  }
+
+  // Warn before closing with active timer
+  window.addEventListener("beforeunload", (e) => {
+    if (state.active) {
+      e.preventDefault();
+      e.returnValue = "Timer is still running. Close anyway?";
+    }
+  });
+
+  // Init
+  loadEntries();
+  const restored = loadActive();
+  if (restored) {
+    state.active = restored;
+    state.selectedProject = restored.project;
+    // Boot directly into running UI
+    const card = document.getElementById("timer-card");
+    const display = document.getElementById("timer-display");
+    const meta = document.getElementById("timer-meta");
+    card.classList.add("running");
+    card.onclick = stopTimer;
+    display.classList.add("running");
+    meta.className = "timer-meta running";
+    meta.innerHTML = `
+      <div>
+        <div class="timer-project">${restored.project}</div>
+        <div class="timer-sub">Started ${fmtTOD(restored.startedAt)} · tap to stop</div>
+      </div>
+      <div class="pulse-dot"></div>
+    `;
+    document.getElementById("btn-start").style.display = "none";
+    document.getElementById("btn-stop").style.display = "block";
+    tick();
+    state.tickInterval = setInterval(tick, 1000);
+  }
+  renderProjects();
+</script>
+</body>
+</html>
